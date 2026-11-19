@@ -82,18 +82,23 @@ export default function AttendancePage() {
   })
   const selectedClass = classes.find((c) => c.id === classId)
 
+  const noSections = !!selectedClass && selectedClass.sections.length === 0
+  const attendanceKey = sectionId || (noSections ? classId : '')
+
   const { data: studentsRes, isLoading: studentsLoading } = useQuery<{ data: Student[] }>({
-    queryKey: ['students', { sectionId, limit: 200 }],
-    queryFn: () => api.get('/students', { params: { sectionId, limit: 200 } }).then((r) => r.data),
-    enabled: !!sectionId,
+    queryKey: ['students', { sectionId: sectionId || undefined, classId: noSections ? classId : undefined, limit: 200 }],
+    queryFn: () => api.get('/students', { params: noSections ? { classId, limit: 200 } : { sectionId, limit: 200 } }).then((r) => r.data),
+    enabled: !!(sectionId || noSections),
   })
   const students = studentsRes?.data ?? []
 
   const { data: existingAttendance } = useQuery<AttendanceRecord[]>({
-    queryKey: ['attendance-section', sectionId, selectedDate],
+    queryKey: ['attendance-section', attendanceKey, selectedDate],
     queryFn: () =>
-      api.get('/attendance/section', { params: { sectionId, date: selectedDate } }).then((r) => r.data),
-    enabled: !!sectionId && !!selectedDate,
+      api.get('/attendance/section', {
+        params: noSections ? { classId, date: selectedDate } : { sectionId, date: selectedDate },
+      }).then((r) => r.data),
+    enabled: !!(attendanceKey && selectedDate),
   })
 
   useEffect(() => {
@@ -103,28 +108,30 @@ export default function AttendancePage() {
     setMarkMap(map)
   }, [existingAttendance])
 
+  const reportParams = noSections ? { classId } : { sectionId }
+
   const { data: percentReport = [], isLoading: pctLoading } = useQuery<PercentRow[]>({
-    queryKey: ['attendance-percent', sectionId, pctFrom, pctTo],
+    queryKey: ['attendance-percent', attendanceKey, pctFrom, pctTo],
     queryFn: () =>
-      api.get('/attendance/report', { params: { sectionId, from: pctFrom, to: pctTo } }).then((r) => r.data),
-    enabled: !!sectionId,
+      api.get('/attendance/report', { params: { ...reportParams, from: pctFrom, to: pctTo } }).then((r) => r.data),
+    enabled: !!attendanceKey,
   })
 
   const { data: monthlyReport = [], isLoading: reportLoading } = useQuery<MonthlyRow[]>({
-    queryKey: ['attendance-monthly', sectionId, reportMonth, reportYear],
+    queryKey: ['attendance-monthly', attendanceKey, reportMonth, reportYear],
     queryFn: () =>
-      api.get('/attendance/monthly-report', { params: { sectionId, month: reportMonth, year: reportYear } }).then((r) => r.data),
-    enabled: !!sectionId,
+      api.get('/attendance/monthly-report', { params: { ...reportParams, month: reportMonth, year: reportYear } }).then((r) => r.data),
+    enabled: !!attendanceKey,
   })
 
   const saveAttendance = useMutation({
     mutationFn: () =>
       api.post('/attendance/mark', {
         date: selectedDate,
-        sectionId,
+        ...(noSections ? {} : { sectionId }),
         records: students.map((s) => ({ studentId: s.id, status: markMap[s.id] ?? 'PRESENT' })),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance-section', sectionId, selectedDate] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance-section', attendanceKey, selectedDate] }),
   })
 
 
@@ -147,7 +154,7 @@ export default function AttendancePage() {
             {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
           </Select>
         </div>
-        {selectedClass && (
+        {selectedClass && selectedClass.sections.length > 0 && (
           <div className="min-w-[180px]">
             <Select label="Section" value={sectionId} onValueChange={(v) => { setSectionId(v); setMarkMap({}) }} placeholder="Select section">
               {selectedClass.sections.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
@@ -156,9 +163,9 @@ export default function AttendancePage() {
         )}
       </div>
 
-      {!sectionId ? (
+      {!attendanceKey ? (
         <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-          <p className="text-sm text-gray-400">Select a class and section to get started.</p>
+          <p className="text-sm text-gray-400">{classId ? 'Select a section to get started.' : 'Select a class and section to get started.'}</p>
         </div>
       ) : (
         <Tabs defaultValue="mark">

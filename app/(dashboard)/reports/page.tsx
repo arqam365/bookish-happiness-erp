@@ -75,15 +75,18 @@ interface AttendanceAnalytics { date: string; present: number; absent: number; l
 function AttendanceReport() {
   const [date, setDate] = useState(dayjs().format('YYYY-MM-DD'))
 
-  const { data: summary = [], isLoading } = useQuery<AttendanceAnalytics[]>({
+  const { data: summary = [], isLoading: summaryLoading } = useQuery<AttendanceAnalytics[]>({
     queryKey: ['report-attendance', date],
     queryFn: () => api.get('/reports/attendance-analytics', { params: { date } }).then((r) => r.data),
   })
 
-  const { data: absentees = [] } = useQuery<Array<{ student: { firstName: string; lastName: string; admissionNo: string; phone: string | null } }>>({
+  const { data: absentees = [], isLoading: absenteesLoading } = useQuery<Array<{ student: { firstName: string; lastName: string; admissionNo: string; phone: string | null } }>>({
     queryKey: ['attendance-absentees', date],
     queryFn: () => api.get('/attendance/absentees', { params: { date } }).then((r) => r.data),
   })
+
+  const stats = summary[0]
+  const isLoading = summaryLoading || absenteesLoading
 
   return (
     <div className="space-y-4">
@@ -105,29 +108,46 @@ function AttendanceReport() {
       </div>
 
       {isLoading ? <ReportSkeleton /> : (
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-          {absentees.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-400">No absentees on this date.</p>
-          ) : (
-            <>
-              <div className="border-b border-gray-100 px-5 py-3 dark:border-gray-700">
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">Absentees — {dayjs(date).format('DD/MM/YYYY')}</p>
-                <p className="text-xs text-gray-400">{absentees.length} absent</p>
-              </div>
-              <div className="divide-y divide-gray-100 dark:divide-gray-700">
-                {absentees.map(({ student }, i) => (
-                  <div key={i} className="flex items-center justify-between px-5 py-3">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">{student.firstName} {student.lastName}</p>
-                      <p className="text-xs text-gray-400">{student.admissionNo}</p>
-                    </div>
-                    {student.phone && <p className="text-xs text-gray-500">{student.phone}</p>}
-                  </div>
-                ))}
-              </div>
-            </>
+        <>
+          {stats && stats.total > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: 'Present', value: stats.present, color: 'text-emerald-600' },
+                { label: 'Absent', value: stats.absent, color: 'text-rose-500' },
+                { label: 'Late', value: stats.late, color: 'text-amber-500' },
+                { label: 'Rate', value: `${stats.rate}%`, color: 'text-indigo-600' },
+              ].map(({ label, value, color }) => (
+                <div key={label} className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p>
+                  <p className={`mt-1 text-2xl font-bold ${color}`}>{value}</p>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+            {absentees.length === 0 ? (
+              <p className="py-10 text-center text-sm text-gray-400">No absentees on this date.</p>
+            ) : (
+              <>
+                <div className="border-b border-gray-100 px-5 py-3 dark:border-gray-700">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">Absentees — {dayjs(date).format('DD/MM/YYYY')}</p>
+                  <p className="text-xs text-gray-400">{absentees.length} absent</p>
+                </div>
+                <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                  {absentees.map(({ student }, i) => (
+                    <div key={i} className="flex items-center justify-between px-5 py-3">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{student.firstName} {student.lastName}</p>
+                        <p className="text-xs text-gray-400">{student.admissionNo}</p>
+                      </div>
+                      {student.phone && <p className="text-xs text-gray-500">{student.phone}</p>}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </>
       )}
     </div>
   )
