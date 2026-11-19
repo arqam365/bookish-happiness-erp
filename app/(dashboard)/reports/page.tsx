@@ -70,7 +70,7 @@ function StudentStrengthReport() {
 }
 
 // ─── Attendance Analytics ──────────────────────────────────────────────────────
-interface AttendanceAnalytics { date: string; present: number; absent: number; late: number; rate: number }
+interface AttendanceAnalytics { date: string; present: number; absent: number; late: number; excused: number; total: number; rate: number }
 
 function AttendanceReport() {
   const [date, setDate] = useState(dayjs().format('YYYY-MM-DD'))
