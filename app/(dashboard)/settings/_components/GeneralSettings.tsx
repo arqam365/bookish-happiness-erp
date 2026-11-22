@@ -212,6 +212,44 @@ export function GeneralSettings() {
           </form>
         )}
       </Card>
+
+      <DataMaintenance />
     </div>
+  )
+}
+
+function DataMaintenance() {
+  const backfill = useMutation({
+    mutationFn: () => api.post('/attendance/backfill-sections').then((r) => r.data),
+  })
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Data Maintenance</CardTitle>
+      </CardHeader>
+      <div className="p-5 space-y-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-900 dark:text-white">Backfill attendance sections</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Assigns section to old attendance records based on students&apos; current active enrollment.
+              Run once after adding sections to a class that previously had none.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" loading={backfill.isPending} onClick={() => backfill.mutate()}>
+            Run
+          </Button>
+        </div>
+        {backfill.isSuccess && (
+          <p className="text-xs text-emerald-600">
+            Done — {backfill.data.updated} records updated, {backfill.data.skipped} students skipped (no section enrollment).
+          </p>
+        )}
+        {backfill.isError && (
+          <p className="text-xs text-rose-500">Failed. Check console for details.</p>
+        )}
+      </div>
+    </Card>
   )
 }

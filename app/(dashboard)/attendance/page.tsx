@@ -48,7 +48,10 @@ const STATUS_STYLES: Record<AttendanceStatus, string> = {
 }
 
 interface ClassItem { id: string; name: string; sections: Array<{ id: string; name: string }> }
-interface Student { id: string; firstName: string; lastName: string; admissionNo: string }
+interface Student {
+  id: string; firstName: string; lastName: string; admissionNo: string
+  guardians?: Array<{ guardian: { firstName: string; lastName?: string } }>
+}
 interface AttendanceRecord { studentId: string; status: AttendanceStatus }
 interface MonthlyRow {
   student: { id: string; firstName: string; lastName: string; admissionNo: string }
@@ -193,9 +196,22 @@ export default function AttendancePage() {
                 <Button variant="outline" size="sm" onClick={() => setAll('ABSENT')}>All absent</Button>
               </div>
               <div className="ml-auto flex items-center gap-2 pb-0.5">
-                {saveAttendance.isSuccess && (
-                  <span className="text-xs text-emerald-600 dark:text-emerald-400">Saved</span>
-                )}
+                {saveAttendance.isSuccess && students.length > 0 && (() => {
+                  const counts = students.reduce((acc, s) => {
+                    const st = markMap[s.id] ?? 'PRESENT'
+                    acc[st] = (acc[st] || 0) + 1
+                    return acc
+                  }, {} as Record<string, number>)
+                  return (
+                    <div className="flex items-center gap-2 text-xs font-medium">
+                      <span className="text-emerald-600 dark:text-emerald-400">P: {counts.PRESENT ?? 0}</span>
+                      <span className="text-rose-500">A: {counts.ABSENT ?? 0}</span>
+                      {(counts.LATE ?? 0) > 0 && <span className="text-amber-500">L: {counts.LATE}</span>}
+                      {(counts.EXCUSED ?? 0) > 0 && <span className="text-indigo-400">E: {counts.EXCUSED}</span>}
+                      <span className="text-emerald-600 dark:text-emerald-400">Saved</span>
+                    </div>
+                  )
+                })()}
                 <Button size="sm" loading={saveAttendance.isPending} disabled={students.length === 0} onClick={() => saveAttendance.mutate()}>
                   Save attendance
                 </Button>
@@ -226,7 +242,14 @@ export default function AttendancePage() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{s.firstName} {s.lastName}</p>
-                            <p className="text-xs text-gray-400 truncate">{s.admissionNo}</p>
+                            <p className="text-xs text-gray-400 truncate">
+                              {s.admissionNo}
+                              {s.guardians?.[0] && (
+                                <span className="ml-2 text-gray-500">
+                                  {s.guardians[0].guardian.firstName}{s.guardians[0].guardian.lastName ? ` ${s.guardians[0].guardian.lastName}` : ''}
+                                </span>
+                              )}
+                            </p>
                           </div>
                         </div>
                         <div className="flex flex-wrap shrink-0 gap-1.5 pl-11 sm:pl-0">
