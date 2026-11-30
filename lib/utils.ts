@@ -1,5 +1,7 @@
+import { twMerge } from 'tailwind-merge'
+
 export function cn(...classes: (string | undefined | null | false)[]) {
-  return classes.filter((c): c is string => Boolean(c)).join(' ')
+  return twMerge(classes.filter((c): c is string => Boolean(c)))
 }
 
 export function formatCurrency(amount: number, currency = 'INR') {
