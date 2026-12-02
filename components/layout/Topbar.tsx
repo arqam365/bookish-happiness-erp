@@ -60,7 +60,6 @@ function NotificationBell() {
             {unread > 9 ? '9+' : unread}
           </span>
         )}
-        {unread === 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-600" />}
       </button>
 
       {open && (
